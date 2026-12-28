@@ -163,6 +163,29 @@ async function authLogin(){
   var r=await sb.auth.signInWithPassword({email:email,password:password});
   if(r.error)setAuthMessage(r.error.message,true);
 }
+  async function authSendReset(){
+  if(!authClientReady())return;
+
+  var email=$("auth-email").value.trim();
+
+  if(!email){
+    setAuthMessage("Masukkan email akun terlebih dahulu.",true);
+    $("auth-email").focus();
+    return;
+  }
+
+  setAuthMessage("Mengirim email pemulihan...",false);
+
+  var r=await sb.auth.resetPasswordForEmail(email,{
+    redirectTo:window.location.origin+window.location.pathname
+  });
+
+  if(r.error){
+    setAuthMessage("Gagal mengirim email: "+r.error.message,true);
+  }else{
+    setAuthMessage("Email pemulihan sudah dikirim. Silakan periksa kotak masuk atau folder spam.",false);
+  }
+}
 async function authSignup(){
   if(!authClientReady())return;
   var email=$("auth-email").value.trim(),password=$("auth-password").value;
