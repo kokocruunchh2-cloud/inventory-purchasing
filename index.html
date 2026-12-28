@@ -182,6 +182,27 @@ async function authLogin(){
   if(r.error)setAuthMessage(r.error.message,true);
 }
   async function authSendReset(){
+     if(password!==confirmPassword){
+    msg.textContent="Konfirmasi password tidak cocok.";
+    return;
+  }
+
+  msg.textContent="Menyimpan password baru...";
+
+  var r=await sb.auth.updateUser({password:password});
+
+  if(r.error){
+    msg.textContent="Gagal mengubah password: "+r.error.message;
+    return;
+  }
+
+  msg.textContent="Password berhasil diperbarui! Silakan masuk kembali.";
+
+  await sb.auth.signOut();
+
+  $("reset-panel").style.display="none";
+  $("auth-panel").style.display="block";
+}
   if(!authClientReady())return;
 
   var email=$("auth-email").value.trim();
