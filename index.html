@@ -283,9 +283,30 @@ function initAuth(){
   }
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
   sb.auth.onAuthStateChange(function(event,session){
-    if(session&&session.user){if(!currentUser||currentUser.id!==session.user.id)loadUserData(session.user)}
-    else if(event==="SIGNED_OUT"){sessionGeneration++;currentUser=null;S={faktur:[],moves:[]};$("app-wrap").style.display="none";$("auth-panel").style.display="block"}
-  });
+
+  if(event==="PASSWORD_RECOVERY"){
+    $("auth-panel").style.display="none";
+    $("app-wrap").style.display="none";
+    $("reset-panel").style.display="block";
+    $("reset-msg").textContent="Silakan buat password baru.";
+    return;
+  }
+
+  if(session&&session.user){
+    $("reset-panel").style.display="none";
+    if(!currentUser||currentUser.id!==session.user.id){
+      loadUserData(session.user);
+    }
+  }
+  else if(event==="SIGNED_OUT"){
+    sessionGeneration++;
+    currentUser=null;
+    S={faktur:[],moves:[]};
+    $("app-wrap").style.display="none";
+    $("reset-panel").style.display="none";
+    $("auth-panel").style.display="block";
+  }
+});
   sb.auth.getSession().then(function(r){if(r.data&&r.data.session&&r.data.session.user)loadUserData(r.data.session.user)});
 }
 function exportBackup(){
