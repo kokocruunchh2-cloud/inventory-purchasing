@@ -117,7 +117,11 @@ tr.lk{cursor:pointer}tr.lk:hover td{background:var(--acs)}
 <div class="card"><h2>Catat barang keluar</h2>
 <div class="grid" style="max-width:640px"><div><label>Tanggal</label><input type="date" id="o_tgl"></div><div><label>Keterangan</label><input id="o_ket" placeholder="mis. Penjualan / Pemakaian"></div></div>
 <div id="o_rows" style="margin-top:10px"></div>
-<p style="margin:12px 0 0"><button class="btn s" onclick="addOItemRow()">+ Tambah barang</button> <button class="btn" onclick="addO()">Simpan barang keluar</button> <span id="omsg" class="mu"></span></p></div>
+<p style="margin:12px 0 0">
+<button type="button" class="btn" onclick="addOItemRow()" style="display:inline-block!important;visibility:visible!important">＋ Tambah barang</button>
+<button type="button" class="btn" onclick="addO()">Simpan barang keluar</button>
+<span id="omsg" class="mu"></span>
+</p></div>
 <div class="card"><h2>Impor stok saat ini</h2>
 <p class="mu" style="margin:0 0 10px;font-size:13px">Untuk memasukkan stok yang sudah ada. Cukup dua kolom: <b>Nama Barang</b> dan <b>Qty</b> (satuan terkecil). Kolom <b>Kode Barang</b> dan <b>Satuan</b> boleh ditambahkan (opsional). Unggah file Excel/CSV, atau tempel dari Excel. Tanpa judul kolom juga bisa: kolom pertama nama barang, kolom kedua qty. Jika kode barang belum ada, barang diberi kode sementara yang otomatis diganti saat faktur atau mutasi dengan kode aslinya diimpor.</p>
 <div class="grid" style="max-width:640px;margin-bottom:10px"><div><label>Tanggal stok</label><input type="date" id="s_tgl"></div><div><label>Cara impor</label><select id="s_mode"><option value="sesuai">Samakan stok dengan angka ini (disarankan)</option><option value="tambah">Tambahkan sebagai stok awal</option><option value="keluar">Catat sebagai stok keluar</option></select></div></div>
