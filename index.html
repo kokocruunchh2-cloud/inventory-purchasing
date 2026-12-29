@@ -359,6 +359,26 @@ function exportBackup(){
   var blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="inventory-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);
 }
+function exportItemsExcel(){
+  if(typeof XLSX==="undefined"){
+    alert("Fitur Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.");
+    return;
+  }
+  // Ekspor seluruh daftar barang, tidak terpengaruh kata pencarian di jendela.
+  var rows=items().slice().sort(function(a,b){
+    var an=String(a.nama||"").toLowerCase(),bn=String(b.nama||"").toLowerCase();
+    return an<bn?-1:an>bn?1:0;
+  });
+  var data=[["Kode","Nama barang","Satuan","Masuk","Keluar","Sisa"]];
+  rows.forEach(function(i){
+    data.push([i.kode,i.nama,i.sat||"",i.masuk,i.keluar,i.sisa]);
+  });
+  var ws=XLSX.utils.aoa_to_sheet(data);
+  ws["!cols"]=[{wch:14},{wch:42},{wch:16},{wch:14},{wch:14},{wch:14}];
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Daftar Barang");
+  XLSX.writeFile(wb,"daftar-jenis-barang-"+new Date().toISOString().slice(0,10)+".xlsx");
+}
 
 var rp=function(n){return"Rp "+Math.round(n).toLocaleString("id-ID")};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
@@ -486,7 +506,7 @@ eds=S.faktur.filter(function(f){return f.ed&&days(f.ed)<=EDWARN}).sort(function(
 top=its.slice().sort(function(a,b){return b.sisa-a.sisa}).slice(0,12),mx=Math.max.apply(null,top.map(function(i){return i.sisa}).concat([1]));
 var K=[["items",its.length,"Jenis barang",""],["low",LOWN,"Stok menipis / habis",LOWH?"d":LOWN?"w":""],["stok",stok.toLocaleString("id-ID"),"Total sisa stok",""],["ed",eds.length,"Batch ED ≤ "+EDWARN+" hari",eds.length?"w":""],["nilai",rp(nilai),"Nilai persediaan (harga beli terakhir)",""],["hutang",rp(hut),"Faktur belum lunas ("+un.length+")",""],["jt",soon.length,"Jatuh tempo ≤ "+WARN+" hari (lihat per termin)",soon.length?"w":""],["lewat",late.length,"Sudah lewat jatuh tempo",late.length?"d":""]];
 var h='<div class="kpis">'+K.map(function(k){return'<button class="kpi k-'+k[0]+' '+k[3]+(DK==k[0]?" on":"")+'" onclick="'+(k[0]=="low"?"go('low')":"dk('"+k[0]+"')")+'"><b>'+k[1]+"</b><span>"+k[2]+"</span></button>"}).join("")+"</div>";
-if(DK)h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="dtitle"></h2><button class="btn s" onclick="dk(\'\')">Tutup</button></div>'+(DK=="items"||DK=="stok"||DK=="nilai"?'<div style="max-width:320px;margin-bottom:10px"><input id="d_q" placeholder="Cari nama atau kode barang" oninput="dfill()"></div>':"")+'<div class="tw" id="d_tbl" style="max-height:440px;overflow-y:auto"></div></div>';
+if(DK)h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="dtitle"></h2><div style="display:flex;gap:8px;align-items:center">'+(DK=="items"?'<button class="btn s" onclick="exportItemsExcel()">📥 Download Excel</button>':"")+'<button class="btn s" onclick="dk(\'\')">Tutup</button></div></div>'+(DK=="items"||DK=="stok"||DK=="nilai"?'<div style="max-width:320px;margin-bottom:10px"><input id="d_q" placeholder="Cari nama atau kode barang" oninput="dfill()"></div>':"")+'<div class="tw" id="d_tbl" style="max-height:440px;overflow-y:auto"></div></div>';
 h+='<div class="cols"><div class="card"><h2>Faktur mendekati jatuh tempo</h2>'+(soon.length?'<div class="tw"><table><tr><th>No. faktur</th><th>PT</th><th class=n>Total</th><th>Jatuh tempo</th><th>Status</th></tr>'+soon.sort(function(a,b){return dueInfo(a).d-dueInfo(b).d}).map(function(f){var d=dueInfo(f);return"<tr><td>"+esc(f.no)+"</td><td>"+esc(f.pt)+'</td><td class="n">'+rp(f.total)+"</td><td>"+fd(f.due)+'</td><td><span class="b '+d.c+'">'+d.t+"</span></td></tr>"}).join("")+"</table></div>":'<p class="mu">Tidak ada faktur yang perlu dibayar dalam waktu dekat.</p>')+"</div>";
 h+='<div class="card"><h2>Stok menipis / habis</h2>'+(LOW.length?'<div class="tw"><table><tr><th>Status</th><th>Nama barang</th><th class=n>Sisa</th></tr>'+LOW.slice(0,6).map(function(r){return'<tr class="lk" data-k="'+esc(r.kode)+'" onclick="openItem(this.dataset.k)"><td><span class="b '+(r.lv==2?"r":"a")+'">'+(r.lv==2?"Habis":"Menipis")+"</span></td><td>"+esc(r.nama)+'</td><td class="n">'+r.sisa+" "+esc(r.sat)+"</td></tr>"}).join("")+"</table></div>"+(LOW.length>6?'<p style="margin:8px 0 0"><button class="btn s" onclick="go(\'low\')">Lihat semua ('+LOW.length+")</button></p>":""):'<p class="mu">Semua stok aman.</p>')+"</div></div>";
 h+='<div class="card"><h2>Sisa stok terbesar</h2>'+(top.length?top.map(function(i){return'<div class="bar lk" style="cursor:pointer" data-k="'+esc(i.kode)+'" onclick="openItem(this.dataset.k)"><span class="l" title="'+esc(i.nama)+'">'+esc(i.nama)+'</span><i style="width:'+Math.max(2,i.sisa/mx*60)+'%"></i><b>'+i.sisa+(i.sat?" "+esc(i.sat):"")+'</b></div>'}).join("")+'<p style="margin:8px 0 0"><button class="btn s" onclick="dk(\'items\')">Lihat semua barang ('+its.length+")</button></p>":'<p class="mu">Belum ada data. Mulai dari tab Faktur, atau muat contoh data.</p>')+"</div>";
@@ -599,26 +619,75 @@ function KET(f){return"Faktur "+f.no+" - "+f.pt+(f.batch?" (Batch "+f.batch+")":
 /* ---- mutasi barang (barang keluar) ---- */
 var MT=null,MTG=null;
 function isMT(t){return/Mutasi Barang/i.test(t)&&/Stok Unit Peminta/i.test(t)}
-function readMT(){var t=$("mst").value,o=$("mmsg"),pv=$("mprev");pv.innerHTML="";o.textContent="";o.className="";MT=null;MTG=null;
+function readMT(){
+var t=$("mst").value,o=$("mmsg"),pv=$("mprev");
+pv.innerHTML="";o.textContent="";o.className="";MT=null;MTG=null;
 if(!t.trim()){o.className="err";o.textContent="Tempel data mutasi dulu di kotak di atas.";return}
 if(!isMT(t)){o.className="err";o.textContent="Data tidak dikenali sebagai Mutasi Barang. Salin seluruh halaman mutasi, dari judul sampai GRANDTOTAL.";return}
 var lines=t.split(/\r?\n/),lc=function(re){var v=lv(lines,re);return/\*\s*$/.test(v)?"":v},
-tmb=lc(/^\s*No\.?\s*Transaksi\s*\*/i),tom=lc(/^\s*No\.?\s*Order\s*Mutasi/i),tg=lc(/^\s*Tgl\.?\s*Transaksi/i),asal=lc(/^\s*Lokasi\s*Awal\s*Order/i),tuj=lc(/^\s*Lokasi\s*Tujuan\s*Stok/i),ket=lc(/^\s*Keterangan\s*\*/i),hi=-1;
+tmb=lc(/^\s*No\.?\s*Transaksi\s*\*/i),tom=lc(/^\s*No\.?\s*Order\s*Mutasi/i),
+tg=lc(/^\s*Tgl\.?\s*Transaksi/i),asal=lc(/^\s*Lokasi\s*Awal\s*Order/i),
+tuj=lc(/^\s*Lokasi\s*Tujuan\s*Stok/i),ket=lc(/^\s*Keterangan\s*\*/i),hi=-1;
 lines.forEach(function(l,i){if(hi<0&&/Kode Barang/i.test(l)&&/Qty Mutasi/i.test(l))hi=i});
-var tk=lines.slice(hi+1).join("\n").split(/[\t\r\n]+/).map(function(x){return x.trim()}).filter(Boolean),ge=-1,mo=[];
-tk.forEach(function(x,i){if(ge<0&&/^GRANDTOTAL/i.test(x))ge=i});
-if(ge>=0){mo=tk.slice(ge).filter(function(x){return/^-?[\d.]+,\d{2}$/.test(x)});tk=tk.slice(0,ge)}
-var cs=[];tk.forEach(function(x,i){if(/^\(\s*Stok Unit Peminta/i.test(x)&&i>=2)cs.push(i)});
-var all=[];cs.forEach(function(c,ix){var end=ix+1<cs.length?cs[ix+1]-2:tk.length,r=tk.slice(c+2,end),n=r.length;if(n<3)return;
-all.push({kode:tk[c-2].toUpperCase(),nama:tk[c-1],sat:tk[c+1],qo:n>=4?pnum(r[0]):0,qm:pnum(r[n-3]),hpp:pnum(r[n-2]),tot:pnum(r[n-1])})});
-if(!all.length){o.className="err";o.textContent="Daftar barang tidak terbaca. Kirim contoh hasil salinannya ke Claude di chat.";return}
-var real=all.filter(function(x){return x.qm>0}),sq=all.reduce(function(a,x){return a+x.qm},0),st=all.reduce(function(a,x){return a+x.tot},0),
-ok=!mo.length||(Math.abs(sq-pnum(mo[0]))<.5&&Math.abs(st-pnum(mo[mo.length-1]))<1);
+if(hi<0){o.className="err";o.textContent="Judul kolom Kode Barang dan Qty Mutasi tidak ditemukan. Salin tabel mutasi beserta judul kolomnya.";return}
+
+/* Baca tabel utuh berdasarkan kolom, agar semua baris terbaca dan kolom kosong tidak menggeser data. */
+var all=[],header=lines[hi].split("\t").map(function(x){return nk(x)}),idx={};
+function col(names){for(var i=0;i<header.length;i++)if(names.indexOf(header[i])>=0)return i;return-1}
+idx.kode=col(["kodebarang","kode","kodeitem","productcode"]);
+idx.nama=col(["namabarang","namaitem","namaproduct","namaproduk","barang"]);
+idx.sat=col(["satuan","sat","unit"]);
+idx.qo=col(["qtyorder","jumlahorder","qtypermintaan","jumlahpermintaan","qtystokunitpeminta"]);
+idx.qm=col(["qtymutasi","jumlahmutasi","qtyrealisasi","jumlahrealisasi","qtymutasiunit"]);
+idx.hpp=col(["hpp","hargapokok","hargabeli","hargasatuan"]);
+idx.tot=col(["total","totalharga","nilaimutasi","jumlahharga"]);
+var tabular=header.length>=4&&idx.kode>=0&&idx.nama>=0&&idx.qm>=0;
+if(tabular){
+  for(var ri=hi+1;ri<lines.length;ri++){
+    var raw=lines[ri];
+    if(/^\s*GRANDTOTAL/i.test(raw.trim()))break;
+    if(!raw.trim())continue;
+    var cells=raw.split("\t").map(function(x){return x.trim().replace(/^"|"$/g,"")});
+    if(cells.length<header.length)continue;
+    var kode=cells[idx.kode]||"",nama=cells[idx.nama]||"",qm=pnum(cells[idx.qm]);
+    if(!kode&&!nama)continue;
+    if(/^GRANDTOTAL/i.test(kode)||/^GRANDTOTAL/i.test(nama))break;
+    all.push({
+      kode:kode.toUpperCase(),nama:nama,sat:idx.sat>=0?(cells[idx.sat]||""):"",
+      qo:idx.qo>=0?pnum(cells[idx.qo]):0,qm:qm,
+      hpp:idx.hpp>=0?pnum(cells[idx.hpp]):0,tot:idx.tot>=0?pnum(cells[idx.tot]):0
+    });
+  }
+}
+/* Fallback untuk format salinan lama yang memisahkan isi sel menjadi token per baris. */
+if(!all.length){
+  var tk=lines.slice(hi+1).join("\n").split(/[\t\r\n]+/).map(function(x){return x.trim()}).filter(Boolean),ge=-1,mo=[];
+  tk.forEach(function(x,i){if(ge<0&&/^GRANDTOTAL/i.test(x))ge=i});
+  if(ge>=0){mo=tk.slice(ge).filter(function(x){return/^-?[\d.]+,\d{2}$/.test(x)});tk=tk.slice(0,ge)}
+  var cs=[];tk.forEach(function(x,i){if(/^\(\s*Stok Unit Peminta/i.test(x)&&i>=2)cs.push(i)});
+  cs.forEach(function(c,ix){
+    var finish=ix+1<cs.length?cs[ix+1]-2:tk.length,r=tk.slice(c+2,finish),n=r.length;
+    if(n<3)return;
+    all.push({kode:tk[c-2].toUpperCase(),nama:tk[c-1],sat:tk[c+1],
+      qo:n>=4?pnum(r[0]):0,qm:pnum(r[n-3]),hpp:pnum(r[n-2]),tot:pnum(r[n-1])});
+  });
+}
+if(!all.length){o.className="err";o.textContent="Daftar barang tidak terbaca. Pastikan salinan mencakup seluruh tabel beserta judul kolom, lalu kirim contoh hasil salinannya jika masih gagal.";return}
+var real=all.filter(function(x){return x.qm>0}),
+sq=all.reduce(function(a,x){return a+x.qm},0),st=all.reduce(function(a,x){return a+x.tot},0),
+mo=[];
+var grand=lines.filter(function(x){return/^\s*GRANDTOTAL/i.test(x)});
+if(grand.length){
+  var tail=grand[0].split(/\t/).map(function(x){return x.trim()}).filter(Boolean);
+  if(tail.length>1)mo=tail.slice(1).filter(function(x){return/^-?[\d.,]+$/.test(x)});
+}
+var ok=!mo.length||(Math.abs(sq-pnum(mo[0]))<.5&&Math.abs(st-pnum(mo[mo.length-1]))<1);
 MT={rows:real,tmb:tmb,tom:tom,tx:(tg.match(/\d{1,2}\/\d{1,2}\/\d{4}/)||[""])[0],asal:asal,tuj:tuj,ket:ket};
-var h='<p>No. Transaksi: <b>'+esc(tmb||"-")+"</b> | No. Order Mutasi: <b>"+esc(tom||"-")+"</b> | Tanggal: <b>"+esc(MT.tx)+"</b><br>Dari/untuk: <b>"+esc(asal||"-")+"</b> | Lokasi tujuan stok: <b>"+esc(tuj||"-")+"</b>"+(ket?" | Keterangan: <b>"+esc(ket)+"</b>":"")+"</p><p><b>"+real.length+" dari "+all.length+" barang akan diimpor.</b> "+(all.length-real.length)+" barang dilewati karena Qty Mutasi 0 (tidak direalisasi).</p>";
-if(!real.length){pv.innerHTML=h;o.className="err";o.textContent="Semua barang Qty Mutasi 0, tidak ada yang diimpor.";return}
+var h='<p>No. Transaksi: <b>'+esc(tmb||"-")+"</b> | No. Order Mutasi: <b>"+esc(tom||"-")+"</b> | Tanggal: <b>"+esc(MT.tx)+"</b><br>Dari/untuk: <b>"+esc(asal||"-")+"</b> | Lokasi tujuan stok: <b>"+esc(tuj||"-")+"</b>"+(ket?" | Keterangan: <b>"+esc(ket)+"</b>":"")+"</p><p><b>"+real.length+" dari "+all.length+" barang akan diimpor.</b> "+(all.length-real.length)+" barang dilewati karena Qty Mutasi 0 atau kosong.</p>";
+if(!real.length){pv.innerHTML=h;o.className="err";o.textContent="Tidak ada barang dengan Qty Mutasi lebih dari 0, jadi tidak ada yang diimpor.";return}
 h+='<div class="tw"><table><tr><th>Kode</th><th>Nama barang</th><th>Satuan</th><th class=n>Qty order</th><th class=n>Qty mutasi</th><th class=n>Hpp</th><th class=n>Total</th></tr>'+real.map(function(x){return"<tr><td>"+esc(x.kode)+"</td><td>"+esc(x.nama)+"</td><td>"+esc(x.sat)+'</td><td class="n">'+x.qo+'</td><td class="n"><b>'+x.qm+'</b></td><td class="n">'+rp2(x.hpp)+'</td><td class="n">'+rp(x.tot)+"</td></tr>"}).join("")+"</table></div>"+(mo.length?'<p class="'+(ok?"ok":"err")+'">Total qty mutasi '+sq+", total nilai "+rp(st)+(ok?" (cocok dengan GRANDTOTAL)":" (BERBEDA dengan GRANDTOTAL, periksa data)")+"</p>":"")+'<div style="max-width:360px"><label>Arah di kartu stok</label><select id="m_dir"><option value="keluar">Barang keluar (stok berkurang)</option><option value="masuk">Barang masuk (stok bertambah)</option></select></div><p class="mu" style="font-size:13px">Dianggap barang keluar karena Purchasing Basement mengirim stok ke unit peminta. Ubah jika arahnya sebaliknya.</p><p style="margin:10px 0 0"><button class="btn" onclick="doMT()">Periksa data</button></p>';
-pv.innerHTML=h}
+pv.innerHTML=h;
+}
 function doMT(){var o=$("mmsg"),P=MT;if(!P)return;var dir=$("m_dir").value||"keluar",its=items(),tgl=pdate(P.tx)||iso(today()),good=[],err=[],wr=[],dup=0;
 P.rows.forEach(function(x){var it=findIt(its,x),nm=x.kode+" "+x.nama;
 if(P.tmb&&S.moves.some(function(v){return v.ref==P.tmb&&v.kode==x.kode})){dup++;return}
