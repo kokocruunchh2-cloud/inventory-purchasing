@@ -115,15 +115,12 @@ tr.lk{cursor:pointer}tr.lk:hover td{background:var(--acs)}
 
 <section id="t-stok" class="hide">
 <div class="card"><h2>Catat barang keluar</h2>
-<div class="grid">
-<div><label>Tanggal</label><input type="date" id="o_tgl"></div>
-<div><label>Barang</label><select id="o_kode"></select></div>
-<div><label>Qty keluar</label><input type="number" min="1" id="o_qty"></div>
-<div><label>Keterangan</label><input id="o_ket" placeholder="mis. Penjualan / Pemakaian"></div>
-</div><p style="margin:12px 0 0"><button class="btn" onclick="addO()">Simpan barang keluar</button> <span id="omsg" class="mu"></span></p></div>
+<div class="grid" style="max-width:640px"><div><label>Tanggal</label><input type="date" id="o_tgl"></div><div><label>Keterangan</label><input id="o_ket" placeholder="mis. Penjualan / Pemakaian"></div></div>
+<div id="o_rows" style="margin-top:10px"></div>
+<p style="margin:12px 0 0"><button class="btn s" onclick="addOItemRow()">+ Tambah barang</button> <button class="btn" onclick="addO()">Simpan barang keluar</button> <span id="omsg" class="mu"></span></p></div>
 <div class="card"><h2>Impor stok saat ini</h2>
 <p class="mu" style="margin:0 0 10px;font-size:13px">Untuk memasukkan stok yang sudah ada. Cukup dua kolom: <b>Nama Barang</b> dan <b>Qty</b> (satuan terkecil). Kolom <b>Kode Barang</b> dan <b>Satuan</b> boleh ditambahkan (opsional). Unggah file Excel/CSV, atau tempel dari Excel. Tanpa judul kolom juga bisa: kolom pertama nama barang, kolom kedua qty. Jika kode barang belum ada, barang diberi kode sementara yang otomatis diganti saat faktur atau mutasi dengan kode aslinya diimpor.</p>
-<div class="grid" style="max-width:640px;margin-bottom:10px"><div><label>Tanggal stok</label><input type="date" id="s_tgl"></div><div><label>Cara impor</label><select id="s_mode"><option value="sesuai">Samakan stok dengan angka ini (disarankan)</option><option value="tambah">Tambahkan sebagai stok awal</option></select></div></div>
+<div class="grid" style="max-width:640px;margin-bottom:10px"><div><label>Tanggal stok</label><input type="date" id="s_tgl"></div><div><label>Cara impor</label><select id="s_mode"><option value="sesuai">Samakan stok dengan angka ini (disarankan)</option><option value="tambah">Tambahkan sebagai stok awal</option><option value="keluar">Catat sebagai stok keluar</option></select></div></div>
 <input type="file" id="sfile" accept=".xlsx,.xls,.csv" onchange="readS(this)">
 <textarea id="sst" rows="5" placeholder="atau tempel data di sini (Nama Barang, Qty)" style="width:100%;margin-top:10px;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:13px monospace"></textarea>
 <p style="margin:10px 0 0"><button class="btn" onclick="readS()">Baca data</button></p>
@@ -434,14 +431,23 @@ return g.lines.map(function(f,i){return"<tr><td>"+esc(f.no)+"</td><td>"+esc(f.td
 $("flist").innerHTML="<table><tr><th>No. faktur</th><th>TDO</th><th>TPO</th><th>PT</th><th>Kode</th><th>Nama barang</th><th class=n>Qty</th><th class=n>Harga</th><th>Batch</th><th>ED</th><th class=n>Total</th><th>Jatuh tempo</th><th>Status</th><th></th></tr>"+rows+"</table>"}
 
 /* ---- kartu stok ---- */
-function addO(){var k=$("o_kode").value,q=+$("o_qty").value,it=items().filter(function(i){return i.kode==k})[0];
-if(!it||!(q>0)){$("omsg").textContent="Pilih barang dan isi qty.";return}
-if(q>it.sisa){$("omsg").textContent="Stok tidak cukup. Sisa "+it.sisa+".";return}
-S.moves.push({id:uid(),tgl:$("o_tgl").value||iso(today()),kode:k,nama:it.nama,ket:$("o_ket").value.trim()||"Barang keluar",sat:it.sat||"",masuk:0,keluar:q});
-save();$("o_qty").value="";$("o_ket").value="";$("omsg").textContent="Tersimpan.";render()}
-function rStok(){var its=items(),sel=$("k_sel"),cur=sel.value,os=$("o_kode"),oc=os.value;
+function removeOItemRow(btn){btn.closest(".o-row").remove();if(!document.querySelector("#o_rows .o-row")&&items().length)addOItemRow()}
+function addOItemRow(){var its=items(),box=$("o_rows"),opts=its.map(function(i){return'<option value="'+esc(i.kode)+'">'+esc(i.kode)+" - "+esc(i.nama)+" (sisa "+i.sisa+(i.sat?" "+esc(i.sat):"")+")</option>"}).join("");
+if(!its.length){$("omsg").textContent="Belum ada barang di kartu stok.";return}
+var d=document.createElement("div");d.className="o-row grid";d.style.cssText="grid-template-columns:minmax(180px,2fr) minmax(100px,1fr) auto;align-items:end;margin:8px 0";
+d.innerHTML='<div><label>Barang</label><select class="o_kode">'+opts+'</select></div><div><label>Qty keluar</label><input class="o_qty" type="number" min="1" step="any" placeholder="Qty"></div><div><button type="button" class="btn x" onclick="removeOItemRow(this)">Hapus</button></div>';
+box.appendChild(d)}
+function addO(){var its=items(),rows=[].slice.call(document.querySelectorAll("#o_rows .o-row")),date=$("o_tgl").value||iso(today()),ket=$("o_ket").value.trim()||"Barang keluar",agg={},lines=[];
+rows.forEach(function(r){var k=r.querySelector(".o_kode").value,q=+r.querySelector(".o_qty").value,it=its.filter(function(i){return i.kode==k})[0];if(!it||!(q>0))return;lines.push({it:it,q:q});agg[k]=(agg[k]||0)+q});
+if(!lines.length){$("omsg").textContent="Pilih barang dan isi qty pada minimal satu baris.";return}
+var lack=[];Object.keys(agg).forEach(function(k){var it=its.filter(function(i){return i.kode==k})[0];if(agg[k]>it.sisa)lack.push(it.nama+" (butuh "+agg[k]+", sisa "+it.sisa+")")});
+if(lack.length){$("omsg").textContent="Stok tidak cukup: "+lack.join("; ");return}
+lines.forEach(function(x){S.moves.push({id:uid(),tgl:date,kode:x.it.kode,nama:x.it.nama,ket:ket,sat:x.it.sat||"",masuk:0,keluar:x.q})});
+save();$("o_rows").innerHTML="";addOItemRow();$("o_ket").value="";$("omsg").textContent=lines.length+" barang berhasil dicatat sebagai stok keluar.";render()}
+function rStok(){var its=items(),sel=$("k_sel"),cur=sel.value,os=document.querySelectorAll("#o_rows .o_kode");
 sel.innerHTML='<option value="">Semua barang</option>'+its.map(function(i){return'<option value="'+esc(i.kode)+'">'+esc(i.kode)+" - "+esc(i.nama)+"</option>"}).join("");sel.value=cur;
-os.innerHTML=its.map(function(i){return'<option value="'+esc(i.kode)+'">'+esc(i.kode)+" - "+esc(i.nama)+" (sisa "+i.sisa+(i.sat?" "+esc(i.sat):"")+")</option>"}).join("");os.value=oc;
+if(!os.length&&its.length){addOItemRow();os=document.querySelectorAll("#o_rows .o_kode")}
+[].forEach.call(os,function(el){var oc=el.value;el.innerHTML=its.map(function(i){return'<option value="'+esc(i.kode)+'">'+esc(i.kode)+" - "+esc(i.nama)+" (sisa "+i.sisa+(i.sat?" "+esc(i.sat):"")+")</option>"}).join("");if(its.some(function(i){return i.kode==oc}))el.value=oc});
 var list=S.moves.filter(function(m){return!sel.value||m.kode==sel.value}).sort(function(a,b){return a.kode==b.kode?(a.tgl==b.tgl?(a.id<b.id?-1:1):(a.tgl<b.tgl?-1:1)):(a.kode<b.kode?-1:1)});
 if(!list.length){$("klist").innerHTML='<p class="mu">Belum ada pergerakan stok. Simpan faktur dulu, barang masuk akan tercatat otomatis.</p>';return}
 var run={};var rows=list.map(function(m){run[m.kode]=(run[m.kode]||0)+m.masuk-m.keluar;
@@ -739,15 +745,15 @@ function nextTmp(){var mx=0;S.moves.forEach(function(m){var r=/^TMP-(\d+)$/.exec
 function doS(){var o=$("smsg"),P=SD;if(!P)return;var its=items(),mode=$("s_mode").value||"sesuai",tgl=$("s_tgl").value||iso(today()),n=nextTmp(),seen={},plan=[],view=[],same=0,dup=[],wr=[];
 P.rows.forEach(function(x){var key=x.kode?"K"+x.kode:"N"+nrm(x.nama);if(seen[key]){dup.push(x.nama);return}seen[key]=1;
 var it=x.kode?its.filter(function(k){return k.kode==x.kode})[0]:its.filter(function(k){return nrm(k.nama)==nrm(x.nama)})[0];
-var kode=it?it.kode:(x.kode||"TMP-"+("00"+(n++)).slice(-3)),cur=it?it.sisa:0,diff=mode=="tambah"?x.qty:x.qty-cur,sat=x.sat||(it&&it.sat)||"";
+var kode=it?it.kode:(x.kode||"TMP-"+("00"+(n++)).slice(-3)),cur=it?it.sisa:0,diff=mode=="tambah"?x.qty:mode=="keluar"?-x.qty:x.qty-cur,sat=x.sat||(it&&it.sat)||"";
 if(it&&it.sat&&x.sat&&it.sat.toLowerCase()!=x.sat.toLowerCase())wr.push(x.nama+": satuan stok "+it.sat+", satuan file "+x.sat);
 var row={kode:kode,nama:it?it.nama:x.nama,sat:sat,cur:cur,qty:x.qty,diff:diff,isNew:!it,tmp:!it&&!x.kode};
-view.push(row);if(!diff){same++;return}
-row.ket=!it?"Stok awal":mode=="tambah"?"Stok awal (tambahan)":"Penyesuaian stok: "+cur+" menjadi "+x.qty;plan.push(row)});
+view.push(row);if(mode=="keluar"&&(!it||x.qty>cur)){wr.push(x.nama+": stok keluar "+x.qty+" melebihi stok tersedia "+cur+"; baris dilewati.");return}if(!diff){same++;return}
+row.ket=!it?"Stok awal":mode=="tambah"?"Stok awal (tambahan)":mode=="keluar"?"Stok keluar dari impor":"Penyesuaian stok: "+cur+" menjadi "+x.qty;plan.push(row)});
 SP={plan:plan,tgl:tgl};
 var nb=plan.filter(function(r){return r.isNew}).length,nt=plan.filter(function(r){return r.tmp}).length;
 var rows=view.slice().sort(function(a,b){return(b.diff?1:0)-(a.diff?1:0)}).slice(0,300).map(function(r){return"<tr><td>"+esc(r.nama)+"</td><td>"+esc(r.kode)+"</td><td>"+esc(r.sat)+'</td><td class="n">'+r.cur+'</td><td class="n">'+r.qty+'</td><td><span class="b '+(!r.diff?"g":r.diff>0?"a":"r")+'">'+(!r.diff?"Tidak berubah":r.diff>0?"Masuk +"+r.diff:"Keluar "+Math.abs(r.diff))+"</span></td></tr>"}).join("");
-o.className="";o.innerHTML='<div class="tw"><table><tr><th>Nama barang</th><th>Kode</th><th>Satuan</th><th class=n>Stok tercatat</th><th class=n>Stok di file</th><th>Perubahan</th></tr>'+rows+"</table></div>"+(view.length>300?'<p class="mu" style="font-size:13px">Menampilkan 300 baris pertama (yang berubah ditampilkan lebih dulu) dari '+view.length+".</p>":"")+"<p><b>"+plan.length+" barang akan dicatat</b> ("+nb+" barang baru, "+(plan.length-nb)+" disesuaikan), "+same+" tidak berubah.</p>"+(nt?'<p class="mu" style="font-size:13px">'+nt+" barang baru belum punya kode, diberi kode sementara TMP-xxx. Kode ini otomatis diganti saat faktur atau mutasi dengan kode asli dan nama yang sama diimpor.</p>":"")+(mode=="tambah"?'<p style="color:var(--am)">Mode tambah: mengimpor file yang sama dua kali akan menggandakan stok.</p>':"")+(dup.length?'<p class="err">'+dup.length+" baris ganda di file (kode atau nama sama) dilewati: "+dup.slice(0,4).map(esc).join(", ")+"</p>":"")+(wr.length?'<p style="color:var(--am)">Perhatian:<br>'+wr.slice(0,5).map(esc).join("<br>")+"</p>":"")+(plan.length?'<button class="btn" onclick="impS()">Impor '+plan.length+" barang</button>":"")}
+o.className="";o.innerHTML='<div class="tw"><table><tr><th>Nama barang</th><th>Kode</th><th>Satuan</th><th class=n>Stok tercatat</th><th class=n>Stok di file</th><th>Perubahan</th></tr>'+rows+"</table></div>"+(view.length>300?'<p class="mu" style="font-size:13px">Menampilkan 300 baris pertama (yang berubah ditampilkan lebih dulu) dari '+view.length+".</p>":"")+"<p><b>"+plan.length+" barang akan dicatat</b> ("+nb+" barang baru, "+(plan.length-nb)+" disesuaikan), "+same+" tidak berubah.</p>"+(nt?'<p class="mu" style="font-size:13px">'+nt+" barang baru belum punya kode, diberi kode sementara TMP-xxx. Kode ini otomatis diganti saat faktur atau mutasi dengan kode asli dan nama yang sama diimpor.</p>":"")+(mode=="tambah"?'<p style="color:var(--am)">Mode tambah: mengimpor file yang sama dua kali akan menggandakan stok.</p>':mode=="keluar"?'<p style="color:var(--am)">Mode stok keluar: Qty pada file akan mengurangi stok yang tersedia. Baris dengan stok tidak cukup atau barang belum terdaftar akan dilewati.</p>':"")+(dup.length?'<p class="err">'+dup.length+" baris ganda di file (kode atau nama sama) dilewati: "+dup.slice(0,4).map(esc).join(", ")+"</p>":"")+(wr.length?'<p style="color:var(--am)">Perhatian:<br>'+wr.slice(0,5).map(esc).join("<br>")+"</p>":"")+(plan.length?'<button class="btn" onclick="impS()">Impor '+plan.length+" barang</button>":"")}
 function impS(){if(!SP||!SP.plan.length)return;
 SP.plan.forEach(function(r){S.moves.push({id:uid(),tgl:SP.tgl,kode:r.kode,nama:r.nama,sat:r.sat,ket:r.ket,masuk:r.diff>0?r.diff:0,keluar:r.diff<0?-r.diff:0})});
 var n=SP.plan.length;save();SD=null;SP=null;$("sst").value="";$("sprev").innerHTML="";try{$("sfile").value=""}catch(e){}var o=$("smsg");o.className="ok";o.textContent=n+" barang berhasil dicatat di kartu stok.";render()}
